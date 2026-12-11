@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مغامرة البطل وتحدي الرياضيات - لعبة المنصات</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #2b8be6;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-pill {
+            background: rgba(255, 255, 255, 0.92);
+            border: 3px solid #1e293b;
+            box-shadow: 0 5px 0 #1e293b, 0 8px 16px rgba(0, 0, 0, 0.2);
+        }
+        .btn-cartoon {
+            border: 3px solid #1e293b;
+            box-shadow: 0 6px 0 #1e293b, 0 10px 18px rgba(0, 0, 0, 0.25);
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .btn-cartoon:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #1e293b, 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        .trap-modal {
+            background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+            border: 5px solid #92400e;
+            box-shadow: 0 10px 0 #78350f, 0 20px 35px rgba(0, 0, 0, 0.45);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .shake {
+            animation: shake 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- لوحة الرسم الرئيسية للعبة المنصات -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- الشريط العلوي (HUD) -->
+    <div id="hud" class="absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap justify-between items-center gap-2 pointer-events-none hidden">
+        <!-- النقاط والعملات -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="hud-pill px-3 sm:px-4 py-1.5 rounded-2xl flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">🪙</span>
+                <div>
+                    <div class="text-[10px] sm:text-xs font-bold text-slate-500 leading-none">النقاط</div>
+                    <div id="scoreText" class="text-lg sm:text-2xl font-black text-amber-600 leading-tight">0</div>
+                </div>
+            </div>
+
+            <div class="hud-pill px-3 sm:px-4 py-1.5 rounded-2xl flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">⭐</span>
+                <div>
+                    <div class="text-[10px] sm:text-xs font-bold text-slate-500 leading-none">المرحلة</div>
+                    <div id="levelBadge" class="text-sm sm:text-lg font-black text-emerald-700 leading-tight">1: جمع وطرح</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- القلوب -->
+        <div class="hud-pill px-3 sm:px-4 py-1.5 rounded-2xl flex items-center gap-1.5">
+            <span id="livesText" class="text-lg sm:text-2xl tracking-wider">❤️❤️❤️</span>
+        </div>
+    </div>
+
+    <!-- أزرار التحكم باللمس للجوال والتابلت -->
+    <div id="touchControls" class="absolute bottom-4 left-4 right-4 z-20 flex justify-between items-end pointer-events-none hidden">
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btnRight" type="button" class="btn-cartoon bg-white/90 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-3xl font-black text-slate-800 active:bg-amber-200" aria-label="يمين">
+                ➡️
+            </button>
+            <button id="btnLeft" type="button" class="btn-cartoon bg-white/90 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-3xl font-black text-slate-800 active:bg-amber-200" aria-label="يسار">
+                ⬅️
+            </button>
+        </div>
+        <div class="pointer-events-auto">
+            <button id="btnJump" type="button" class="btn-cartoon bg-amber-400 w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center font-black text-slate-900 active:bg-amber-300" aria-label="قفز">
+                <span class="text-2xl sm:text-3xl leading-none">⬆️</span>
+                <span class="text-xs sm:text-sm mt-0.5">اقفز</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- نافذة الفخ وتحدي الرياضيات بالنظر -->
+    <div id="trapModalOverlay" class="absolute inset-0 z-30 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div id="trapModalCard" class="trap-modal pop-in rounded-3xl p-5 sm:p-7 max-w-md w-full text-center">
+            <div class="inline-flex items-center gap-2 bg-red-600 text-white px-4 py-1 rounded-full text-xs sm:text-sm font-black mb-2 shadow">
+                <span id="trapIcon">🌿</span>
+                <span id="trapTitle">وقعت في فخ! حل المعادلة بالنظر للنجاة</span>
+            </div>
+
+            <div class="text-xs sm:text-sm font-bold text-amber-900 mb-2" id="mathLevelHint">
+                المستوى 1 • جمع وطرح ذهني
+            </div>
+
+            <!-- صندوق المعادلة -->
+            <div class="bg-white border-4 border-slate-800 rounded-2xl py-4 px-3 mb-4 shadow-inner">
+                <div id="mathQuestionText" class="text-3xl sm:text-4xl font-black text-slate-900 tracking-wide" dir="ltr">
+                    14 + 9 = ?
+                </div>
+            </div>
+
+            <!-- شريط الوقت للنجاة من الفخ -->
+            <div class="w-full bg-amber-200 h-3.5 rounded-full mb-5 overflow-hidden border-2 border-slate-800">
+                <div id="trapTimerBar" class="bg-emerald-500 h-full transition-all duration-75" style="width: 100%;"></div>
+            </div>
+
+            <!-- 4 خيارات للحل السريع بالنظر -->
+            <div id="mathOptionsGrid" class="grid grid-cols-2 gap-3 sm:gap-4" dir="ltr"></div>
+        </div>
+    </div>
+
+    <!-- شاشة البداية -->
+    <div id="startScreen" class="absolute inset-0 z-40 bg-sky-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white/95 border-4 border-slate-900 rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center shadow-2xl">
+            <div class="inline-block bg-amber-400 border-2 border-slate-900 text-slate-900 px-4 py-1 rounded-full text-xs sm:text-sm font-black mb-3">
+                🍄   تحدي الذكاء
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mb-2">عالم المغامر والرياضيات</h1>
+            <p class="text-slate-600 text-sm sm:text-base mb-5 leading-relaxed">
+                اقفز فوق الفطر الأحمر، اجمع العملات الذهبية 🪙 والنجوم ⭐ لترتفع مستوياتك! احذر من <strong>الفخاخ والوحوش</strong>؛ فعند لمس أي فخ يجب عليك <strong>حل تحدي الرياضيات بالنظر</strong> لتنجو وتكمل طريقك!
+            </p>
+
+            <!-- تدرج المستويات -->
+            <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mb-6 text-right text-xs sm:text-sm space-y-1 text-slate-700">
+                <div class="font-black text-sky-900 mb-1">📈 مراحل تطور التحدي كلما جمعت نقاطاً أكثر:</div>
+                <div>🟢 <strong>المستوى 1 (0 - 299 نقطة):</strong> جمع وطرح ذهني سريع</div>
+                <div>🟡 <strong>المستوى 2 (300 - 699 نقطة):</strong> جدول الضرب والقسمة</div>
+                <div>🟠 <strong>المستوى 3 (700 - 1199 نقطة):</strong> حل معادلات خطية بالنظر</div>
+                <div>🔴 <strong>المستوى 4+ (1200+ نقطة):</strong> معادلات متقدمة وأسس وجذور</div>
+            </div>
+
+            <button id="startBtn" type="button" class="btn-cartoon bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xl sm:text-2xl w-full py-4 rounded-2xl cursor-pointer">
+                🚀 انطلق في المغامرة!
+            </button>
+            <div class="mt-3 text-xs font-bold text-slate-500">
+                التحكم: الأسهم ⬅️ ➡️ للحركة • Space أو ⬆️ للقفز (يدعم القفز المزدوج!)
+            </div>
+        </div>
+    </div>
+
+    <!-- شاشة نهاية اللعبة -->
+    <div id="gameOverScreen" class="absolute inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-white border-4 border-slate-900 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl pop-in">
+            <div id="endEmoji" class="text-6xl mb-2">🏆</div>
+            <h2 id="endTitle" class="text-3xl font-black text-slate-900 mb-1">انتهت المغامرة!</h2>
+            <p id="endDesc" class="text-slate-600 text-sm mb-5">لقد خضت تحدياً رائعاً في عالم المنصات والرياضيات</p>
+
+            <div class="grid grid-cols-3 gap-2 bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-6">
+                <div>
+                    <div class="text-xs font-bold text-slate-500">النقاط</div>
+                    <div id="finalScore" class="text-2xl font-black text-amber-600">0</div>
+                </div>
+                <div class="border-x border-amber-200">
+                    <div class="text-xs font-bold text-slate-500">المستوى</div>
+                    <div id="finalLevel" class="text-2xl font-black text-sky-600">1</div>
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-slate-500">فخاخ نجوت منها</div>
+                    <div id="finalSolved" class="text-2xl font-black text-emerald-600">0</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" type="button" class="btn-cartoon bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xl w-full py-4 rounded-2xl cursor-pointer">
+                🔄 العب مرة أخرى
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 1. نظام المؤثرات الصوتية التفاعلية (Tone.js)
+ */
+class GameAudio {
+    constructor() {
+        this.ready = false;
+        this.synth = null;
+    }
+    async init() {
+        if (this.ready) return;
+        try {
+            await Tone.start();
+            this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            this.synth.volume.value = -7;
+            this.ready = true;
+        } catch (e) {
+            console.warn('Audio init skipped:', e);
+        }
+    }
+    playJump() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['C4', 'G4'], '32n', now);
+        this.synth.triggerAttackRelease(['C5'], '16n', now + 0.05);
+    }
+    playCoin() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['B5'], '32n', now);
+        this.synth.triggerAttackRelease(['E6'], '16n', now + 0.06);
+    }
+    playStar() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => {
+            this.synth.triggerAttackRelease(n, '32n', now + i * 0.05);
+        });
+    }
+    playTrapAlert() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['F4', 'B4'], '16n', now);
+        this.synth.triggerAttackRelease(['E4', 'Bb4'], '8n', now + 0.1);
+    }
+    playSolve() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '16n', now);
+    }
+    playFail() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease(['Eb3', 'A2'], '8n', now);
+    }
+    playLevelUp() {
+        if (!this.ready) return;
+        const now = Tone.now();
+        ['C5', 'D5', 'E5', 'G5', 'A5', 'C6'].forEach((n, i) => {
+            this.synth.triggerAttackRelease(n, '16n', now + i * 0.07);
+        });
+    }
+}
+const audio = new GameAudio();
+
+/**
+ * 2. تهيئة اللوحة (Canvas) وضبط المقاسات المتجاوبة
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W = window.innerWidth;
+let H = window.innerHeight;
+let groundY = H - 88;
+
+function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    groundY = H - Math.max(76, Math.min(105, H * 0.14));
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+/**
+ * 3. مولّد أسئلة الرياضيات المتدرجة بالنظر (Visual Mental Math Generator)
+ * تتطور الأسئلة تلقائياً كلما ارتفعت نقاط ومستوى اللاعب
+ */
+const levelNames = [
+    '1: جمع وطرح',
+    '2: ضرب وقسمة',
+    '3: معادلات بسيطة',
+    '4: معادلات متوسطة',
+    '5: معادلات وأسس',
+    '6: تحدي العباقرة'
+];
+
+function getLevelFromScore(score) {
+    if (score < 300) return 1;
+    if (score < 700) return 2;
+    if (score < 1200) return 3;
+    if (score < 1800) return 4;
+    if (score < 2500) return 5;
+    return 6;
+}
+
+function generateVisualMathChallenge(level) {
+    const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    let question = '';
+    let answer = 0;
+    let hint = '';
+
+    if (level === 1) {
+        // المستوى 1: جمع وطرح ذهني سريع بالنظر
+        hint = 'المستوى 1 • جمع وطرح ذهني سريع';
+        if (Math.random() < 0.55) {
+            const a = rand(6, 28);
+            const b = rand(4, 24);
+            question = `${a} + ${b} = ?`;
+            answer = a + b;
+        } else {
+            const a = rand(18, 45);
+            const b = rand(5, a - 3);
+            question = `${a} - ${b} = ?`;
+            answer = a - b;
+        }
+    } else if (level === 2) {
+        // المستوى 2: جدول الضرب والقسمة الذهنية
+        hint = 'المستوى 2 • جدول الضرب والقسمة';
+        if (Math.random() < 0.6) {
+            const a = rand(3, 11);
+            const b = rand(3, 10);
+            question = `${a} × ${b} = ?`;
+            answer = a * b;
+        } else {
+            const b = rand(3, 9);
+            answer = rand(3, 11);
+            const a = b * answer;
+            question = `${a} ÷ ${b} = ?`;
+        }
+    } else if (level === 3) {
+        // المستوى 3: معادلات خطية من خطوة أو خطوتين تُحل بالنظر
+        hint = 'المستوى 3 • أوجد قيمة x بالنظر';
+        const type = rand(1, 3);
+        if (type === 1) {
+            // x + a = b
+            answer = rand(4, 25);
+            const a = rand(5, 20);
+            question = `x + ${a} = ${answer + a}   ➔   x = ?`;
+        } else if (type === 2) {
+            // a * x = b
+            const a = rand(3, 9);
+            answer = rand(2, 11);
+            question = `${a}x = ${a * answer}   ➔   x = ?`;
+        } else {
+            // 2x + a = b
+            const a = rand(2, 5);
+            answer = rand(2, 9);
+            const c = rand(1, 12);
+            question = `${a}x + ${c} = ${a * answer + c}   ➔   x = ?`;
+        }
+    } else if (level === 4) {
+        // المستوى 4: معادلات متوسطة (طرح وضرب وقسمة متغيرات)
+        hint = 'المستوى 4 • معادلات متوسطة بالنظر';
+        const type = rand(1, 3);
+        if (type === 1) {
+            const a = rand(3, 8);
+            answer = rand(3, 12);
+            const c = rand(2, 15);
+            question = `${a}x - ${c} = ${a * answer - c}   ➔   x = ?`;
+        } else if (type === 2) {
+            // x / a + b = c
+            const a = rand(2, 6);
+            const q = rand(2, 8);
+            answer = a * q;
+            const b = rand(2, 10);
+            question = `(x ÷ ${a}) + ${b} = ${q + b}   ➔   x = ?`;
+        } else {
+            // a(x + b) = c
+            const a = rand(2, 5);
+            answer = rand(2, 9);
+            const b = rand(1, 6);
+            question = `${a}(x + ${b}) = ${a * (answer + b)}   ➔   x = ?`;
+        }
+    } else if (level === 5) {
+        // المستوى 5: معادلات بمتغيرين في الطرفين وأسس بسيطة
+        hint = 'المستوى 5 • معادلات بمتغير في الطرفين وقوى';
+        const type = rand(1, 3);
+        if (type === 1) {
+            // 5x = 2x + c
+            const k = rand(2, 5);
+            answer = rand(2, 10);
+            const rightCoeff = rand(1, 4);
+            const leftCoeff = rightCoeff + k;
+            const c = k * answer;
+            question = `${leftCoeff}x = ${rightCoeff}x + ${c}   ➔   x = ?`;
+        } else if (type === 2) {
+            // x² = n
+            answer = rand(4, 12);
+            question = `x² = ${answer * answer}   (x > 0)   ➔   x = ?`;
+        } else {
+            // √x + a = b
+            const root = rand(3, 10);
+            answer = root * root;
+            const a = rand(2, 12);
+            question = `√x + ${a} = ${root + a}   ➔   x = ?`;
+        }
+    } else {
+        // المستوى 6+: تحدي العباقرة (معادلات مركبة قابلة للحل بالنظر السريع)
+        hint = 'المستوى 6 • تحدي العباقرة بالنظر!';
+        const type = rand(1, 3);
+        if (type === 1) {
+            // x² + a = b
+            answer = rand(3, 10);
+            const a = rand(5, 25);
+            question = `x² + ${a} = ${answer * answer + a}   (x > 0)   ➔   x = ?`;
+        } else if (type === 2) {
+            // 4x + a = 2x + b
+            answer = rand(3, 12);
+            const a = rand(2, 10);
+            const b = a + 2 * answer;
+            question = `4x + ${a} = 2x + ${b}   ➔   x = ?`;
+        } else {
+            // 3(x - a) = b
+            const a = rand(1, 6);
+            answer = rand(a + 2, a + 11);
+            question = `3(x - ${a}) = ${3 * (answer - a)}   ➔   x = ?`;
+        }
+    }
+
+    // توليد 3 خيارات قريبة ومنطقية للحل بالنظر
+    const options = new Set([answer]);
+    while (options.size < 4) {
+        const delta = rand(-6, 6);
+        const candidate = answer + delta;
+        if (candidate !== answer && candidate > 0) {
+            options.add(candidate);
+        }
+    }
+
+    return {
+        question,
+        answer,
+        hint,
+        options: Array.from(options).sort(() => Math.random() - 0.5)
+    };
+}
+
+/**
+ * 4. حالة اللعبة والكائنات (Game State & World Entities)
+ */
+const state = {
+    mode: 'start', // 'start' | 'playing' | 'trap' | 'gameover'
+    score: 0,
+    level: 1,
+    lives: 3,
+    trapsSolved: 0,
+    cameraX: 0,
+    lastGeneratedX: 0,
+    activeTrap: null,
+    currentChallenge: null,
+    trapTimer: 100,
+    trapDuration: 11,
+    particles: [],
+    floatingTexts: []
+};
+
+// بطل اللعبة المستوحى من شخصية ماريو في الصورة المرفقة
+const player = {
+    x: 140,
+    y: 200,
+    w: 44,
+    h: 58,
+    vx: 0,
+    vy: 0,
+    speed: 340,
+    jumpForce: -650,
+    onGround: false,
+    jumpsLeft: 2,
+    facing: 1, // 1 يمين، -1 يسار
+    runFrame: 0,
+    invulnTimer: 0
+};
+
+// قوائم عناصر العالم (منصات، فطر، أنابيب، فخاخ، عملات، نجوم)
+let platforms = [];
+let mushrooms = [];
+let pipes = [];
+let traps = [];
+let collectibles = [];
+let decorBushes = [];
+
+// حالة لوحة المفاتيح واللمس
+const keys = { left: false, right: false };
+
+/**
+ * 5. توليد مراحل العالم بشكل لا نهائي ومتدرج
+ */
+function resetWorld() {
+    state.score = 0;
+    state.level = 1;
+    state.lives = 3;
+    state.trapsSolved = 0;
+    state.cameraX = 0;
+    state.lastGeneratedX = 450;
+    state.activeTrap = null;
+    state.particles = [];
+    state.floatingTexts = [];
+
+    player.x = 140;
+    player.y = groundY - player.h;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = true;
+    player.jumpsLeft = 2;
+    player.facing = 1;
+    player.invulnTimer = 0;
+
+    platforms = [];
+    mushrooms = [];
+    pipes = [];
+    traps = [];
+    collectibles = [];
+    decorBushes = [];
+
+    // توليد أول مقاطع العالم
+    for (let i = 0; i < 6; i++) {
+        generateWorldChunk();
+    }
+}
+
+function generateWorldChunk() {
+    const startX = state.lastGeneratedX;
+    const chunkWidth = 680 + Math.random() * 220;
+    const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+    // 1. شجيرات خضراء للزينة على الأرض كما في الصورة
+    decorBushes.push({
+        x: startX + rand(60, 240),
+        y: groundY,
+        w: rand(65, 95)
+    });
+
+    // 2. أنبوب أخضر كلاسيكي مع فخ النبتة الآكلة (Piranha Plant Trap)
+    const pipeX = startX + rand(120, 220);
+    const pipeH = rand(72, 105);
+    pipes.push({
+        x: pipeX,
+        y: groundY - pipeH,
+        w: 64,
+        h: pipeH
+    });
+
+    // فخ النبتة الآكلة فوق الأنبوب
+    traps.push({
+        type: 'plant',
+        name: 'فخ النبتة المفترسة!',
+        icon: '🌺',
+        x: pipeX + 10,
+        y: groundY - pipeH - 54,
+        baseY: groundY - pipeH - 54,
+        w: 44,
+        h: 54,
+        phase: Math.random() * Math.PI * 2,
+        disarmed: false
+    });
+
+    // عملات ذهبية فوق مسار القفز
+    for (let c = 0; c < 3; c++) {
+        collectibles.push({
+            type: 'coin',
+            x: pipeX - 20 + c * 42,
+            y: groundY - pipeH - 135 - Math.sin((c / 2) * Math.PI) * 35,
+            r: 15,
+            collected: false,
+            bob: c * 0.7
+        });
+    }
+
+    // 3. فطر أحمر منقط عملاق يمكن القفز فوقه كمنصة
+    const mushX = startX + rand(310, 410);
+    const mushH = rand(68, 95);
+    mushrooms.push({
+        x: mushX,
+        y: groundY - mushH,
+        w: 112,
+        h: mushH
+    });
+
+    // 4. منصة عشبية طائرة في السماء مع عملات ونجمة
+    const platX = startX + rand(260, 440);
+    const platY = groundY - rand(195, 245);
+    const platW = rand(145, 195);
+    platforms.push({
+        x: platX,
+        y: platY,
+        w: platW,
+        h: 34
+    });
+
+    // نجمة ذهبية فوق المنصة الطائرة (+50 نقطة)
+    collectibles.push({
+        type: 'star',
+        x: platX + platW / 2,
+        y: platY - 38,
+        r: 18,
+        collected: false,
+        bob: 0
+    });
+
+    // عملتين بجانب النجمة
+    collectibles.push({
+        type: 'coin',
+        x: platX + 26,
+        y: platY - 32,
+        r: 15,
+        collected: false,
+        bob: 1.2
+    });
+    collectibles.push({
+        type: 'coin',
+        x: platX + platW - 26,
+        y: platY - 32,
+        r: 15,
+        collected: false,
+        bob: 2.4
+    });
+
+    // 5. فخ أرضي متحرك (قنفذ شائك أو حلزون)
+    const groundTrapX = startX + rand(470, 580);
+    const isHedgehog = Math.random() < 0.55;
+    traps.push({
+        type: isHedgehog ? 'hedgehog' : 'snail',
+        name: isHedgehog ? 'فخ القنفذ الشائك!' : 'فخ الحلزون السريع!',
+        icon: isHedgehog ? '🦔' : '🐌',
+        x: groundTrapX,
+        y: groundY - 40,
+        w: 48,
+        h: 40,
+        minX: groundTrapX - 75,
+        maxX: groundTrapX + 75,
+        vx: (isHedgehog ? 85 : 65) * (Math.random() < 0.5 ? 1 : -1),
+        disarmed: false
+    });
+
+    // 6. فخ جوي طائر (سلحفاة مجنحة) في المستويات الأعلى أو بشكل دوري
+    if (Math.random() < 0.75) {
+        const flyX = startX + rand(520, 650);
+        const flyY = groundY - rand(145, 220);
+        traps.push({
+            type: 'wingturtle',
+            name: 'فخ السلحفاة المجنحة!',
+            icon: '🐢',
+            x: flyX,
+            y: flyY,
+            baseY: flyY,
+            w: 48,
+            h: 42,
+            minX: flyX - 90,
+            maxX: flyX + 90,
+            vx: -95,
+            phase: Math.random() * Math.PI,
+            disarmed: false
+        });
+    }
+
+    state.lastGeneratedX = startX + chunkWidth;
+}
+
+/**
+ * 6. رسومات اللعبة الاحترافية المطابقة للصورة المرفقة (2D Art Renderer)
+ */
+function drawBackground() {
+    // تدرج السماء الزرقاء الصافية
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, '#1e88e5');
+    skyGrad.addColorStop(0.55, '#64b5f6');
+    skyGrad.addColorStop(1, '#bbdefb');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // غيوم بيضاء ناعمة تتحرك ببطء (Parallax Layer 1)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    const cloudSpacing = 420;
+    const cloudOffset = -(state.cameraX * 0.12) % cloudSpacing;
+    for (let cx = cloudOffset - cloudSpacing; cx < W + cloudSpacing; cx += cloudSpacing) {
+        const cy = 85 + (Math.abs(Math.floor((cx - cloudOffset) / cloudSpacing)) % 2) * 45;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+        ctx.arc(cx + 28, cy - 10, 42, 0, Math.PI * 2);
+        ctx.arc(cx + 62, cy, 32, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // التلال الخضراء البعيدة وأشجار الغابة الضبابية كما في الصورة (Parallax Layer 2)
+    const hillW = 520;
+    const hillOffset = -(state.cameraX * 0.25) % hillW;
+    for (let hx = hillOffset - hillW; hx < W + hillW; hx += hillW) {
+        // تلة خضراء ناعمة
+        const hillGrad = ctx.createLinearGradient(0, groundY - 230, 0, groundY);
+        hillGrad.addColorStop(0, '#38bdf8');
+        hillGrad.addColorStop(0.4, '#34d399');
+        hillGrad.addColorStop(1, '#10b981');
+        ctx.fillStyle = hillGrad;
+        ctx.beginPath();
+        ctx.moveTo(hx, groundY);
+        ctx.quadraticCurveTo(hx + hillW * 0.25, groundY - 240, hx + hillW * 0.5, groundY - 120);
+        ctx.quadraticCurveTo(hx + hillW * 0.75, groundY - 260, hx + hillW, groundY);
+        ctx.fill();
+
+        // جذوع أشجار الغابة الضبابية في الخلفية
+        ctx.fillStyle = 'rgba(13, 148, 136, 0.28)';
+        ctx.fillRect(hx + 95, 0, 46, groundY);
+        ctx.fillRect(hx + 340, 0, 58, groundY);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+        ctx.fillRect(hx + 210, 0, 32, groundY);
+    }
+}
+
+function drawGroundAndPlatforms() {
+    // الأرضية الرئيسية (تربة بنية وعشب أخضر لامع كما في الصورة)
+    const dirtGrad = ctx.createLinearGradient(0, groundY, 0, H);
+    dirtGrad.addColorStop(0, '#b45309');
+    dirtGrad.addColorStop(1, '#78350f');
+    ctx.fillStyle = dirtGrad;
+    ctx.fillRect(0, groundY, W, H - groundY);
+
+    // نقوش مربعات التربة الكرتونية
+    const tileW = 48;
+    const startTileX = -(state.cameraX % tileW);
+    ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)';
+    ctx.lineWidth = 2;
+    for (let tx = startTileX - tileW; tx < W + tileW; tx += tileW) {
+        ctx.strokeRect(tx, groundY + 18, tileW, H - groundY);
+    }
+
+    // طبقة العشب الأخضر المتموجة أعلى الأرضية
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(0, groundY, W, 16);
+    ctx.fillStyle = '#16a34a';
+    for (let gx = startTileX - tileW; gx < W + tileW; gx += 24) {
+        ctx.beginPath();
+        ctx.arc(gx + 12, groundY + 16, 10, 0, Math.PI);
+        ctx.fill();
+    }
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(W, groundY);
+    ctx.stroke();
+
+    // رسم الشجيرات الخضراء
+    decorBushes.forEach(b => {
+        const sx = b.x - state.cameraX;
+        if (sx + b.w < -50 || sx > W + 50) return;
+        ctx.fillStyle = '#65a30d';
+        ctx.strokeStyle = '#1a2e05';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sx + 20, b.y - 10, 18, Math.PI, 0);
+        ctx.arc(sx + b.w * 0.5, b.y - 14, 24, Math.PI, 0);
+        ctx.arc(sx + b.w - 20, b.y - 10, 18, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    });
+
+    // رسم المنصات الطائرة (جزيرة عشبية طائرة كما في أعلى يسار ويمين الصورة)
+    platforms.forEach(p => {
+        const px = p.x - state.cameraX;
+        if (px + p.w < -50 || px > W + 50) return;
+
+        // نتوء صخري أسفل الجزيرة الطائرة
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(px + p.w / 2, p.y + p.h - 2, 24, 0, Math.PI);
+        ctx.fill();
+        ctx.stroke();
+
+        // جسم الجزيرة البني
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.roundRect(px, p.y + 8, p.w, p.h - 8, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // العشب الأخضر المتموج أعلى المنصة
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.roundRect(px - 4, p.y, p.w + 8, 16, 8);
+        ctx.fill();
+        ctx.stroke();
+    });
+
+    // رسم الفطر الأحمر المنقط بالأبيض كما في الصورة
+    mushrooms.forEach(m => {
+        const mx = m.x - state.cameraX;
+        if (mx + m.w < -50 || mx > W + 50) return;
+
+        // ساق الفطر الكريمية
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(mx + m.w * 0.34, m.y + 26, m.w * 0.32, m.h - 26, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // قبعة الفطر الحمراء
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(mx + m.w / 2, m.y + 22, m.w / 2, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // البقع البيضاء على قبعة الفطر
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(mx + m.w * 0.28, m.y + 18, 11, 7, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(mx + m.w * 0.52, m.y + 12, 13, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(mx + m.w * 0.74, m.y + 20, 10, 6, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // رسم الأنابيب الخضراء الكلاسيكية
+    pipes.forEach(pipe => {
+        const px = pipe.x - state.cameraX;
+        if (px + pipe.w < -50 || px > W + 50) return;
+
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 3;
+
+        // جسم الأنبوب
+        const bodyGrad = ctx.createLinearGradient(px, 0, px + pipe.w, 0);
+        bodyGrad.addColorStop(0, '#a16207');
+        bodyGrad.addColorStop(0.35, '#eab308');
+        bodyGrad.addColorStop(1, '#713f12');
+        ctx.fillStyle = bodyGrad;
+        ctx.fillRect(px + 6, pipe.y + 22, pipe.w - 12, pipe.h - 22);
+        ctx.strokeRect(px + 6, pipe.y + 22, pipe.w - 12, pipe.h - 22);
+
+        // فوهة الأنبوب العشبية الخضراء كما في يسار الصورة
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.roundRect(px, pipe.y, pipe.w, 24, 8);
+        ctx.fill();
+        ctx.stroke();
+    });
+}
+
+function drawCollectibles(time) {
+    collectibles.forEach(item => {
+        if (item.collected) return;
+        const ix = item.x - state.cameraX;
+        if (ix < -40 || ix > W + 40) return;
+        const iy = item.y + Math.sin(time * 4 + item.bob) * 5;
+
+        if (item.type === 'coin') {
+            // عملة ذهبية بعلامة $ كما في أعلى يسار الصورة
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#713f12';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(ix, iy, item.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(ix, iy, item.r - 4, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#854d0e';
+            ctx.font = 'bold 16px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('$', ix, iy + 1);
+        } else {
+            // نجمة ذهبية لامعة كما في يمين الصورة
+            ctx.save();
+            ctx.translate(ix, iy);
+            ctx.rotate(Math.sin(time * 2) * 0.15);
+            ctx.fillStyle = '#fde047';
+            ctx.strokeStyle = '#854d0e';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const outerAngle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                const innerAngle = outerAngle + Math.PI / 5;
+                const ox = Math.cos(outerAngle) * item.r;
+                const oy = Math.sin(outerAngle) * item.r;
+                const ix2 = Math.cos(innerAngle) * (item.r * 0.48);
+                const iy2 = Math.sin(innerAngle) * (item.r * 0.48);
+                if (i === 0) ctx.moveTo(ox, oy);
+                else ctx.lineTo(ox, oy);
+                ctx.lineTo(ix2, iy2);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+    });
+}
+
+function drawTraps(time) {
+    traps.forEach(t => {
+        if (t.disarmed) return;
+        const tx = t.x - state.cameraX;
+        if (tx + t.w < -60 || tx > W + 60) return;
+
+        ctx.save();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.5;
+
+        if (t.type === 'plant') {
+            // ساق خضراء بأوراق
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(tx + t.w / 2 - 4, t.y + 24, 8, t.h - 24);
+            ctx.strokeRect(tx + t.w / 2 - 4, t.y + 24, 8, t.h - 24);
+
+            // رأس النبتة المفترسة الحمراء ذات الأسنان البيضاء كما في الصورة
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(tx + t.w / 2, t.y + 18, 19, 0.2 * Math.PI, 1.8 * Math.PI);
+            ctx.lineTo(tx + t.w / 2, t.y + 18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // نقاط بيضاء على النبتة
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(tx + 14, t.y + 14, 3.5, 0, Math.PI * 2);
+            ctx.arc(tx + 24, t.y + 26, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (t.type === 'hedgehog') {
+            // قنفذ شائك بني كما في يمين الصورة
+            const dir = t.vx >= 0 ? 1 : -1;
+            ctx.translate(tx + t.w / 2, t.y + t.h / 2);
+            ctx.scale(dir, 1);
+
+            // أشواك بنية
+            ctx.fillStyle = '#78350f';
+            ctx.beginPath();
+            ctx.arc(-4, 2, 20, Math.PI, 0);
+            ctx.fill();
+            ctx.stroke();
+
+            // وجه القنفذ الكريمي
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.ellipse(6, 6, 17, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // عين وأنف
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(13, 3, 2.5, 0, Math.PI * 2);
+            ctx.arc(22, 6, 3, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (t.type === 'snail') {
+            // حلزون بصدفة حمراء كما في أسفل الصورة
+            const dir = t.vx >= 0 ? 1 : -1;
+            ctx.translate(tx + t.w / 2, t.y + t.h / 2);
+            ctx.scale(dir, 1);
+
+            // جسم الحلزون
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.roundRect(-20, 4, 40, 14, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            // الصدفة الحمراء
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(-4, 0, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // عينان كبيرتان
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(14, -6, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(15, -6, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (t.type === 'wingturtle') {
+            // سلحفاة مجنحة كما في الصورة
+            const dir = t.vx >= 0 ? 1 : -1;
+            ctx.translate(tx + t.w / 2, t.y + t.h / 2);
+            ctx.scale(dir, 1);
+
+            // جناح أبيض يرفرف
+            const wingFlap = Math.sin(time * 16) * 6;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(-6, -12 + wingFlap * 0.4, 12, 7, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // درع السلحفاة الأخضر
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(-4, 2, 15, Math.PI, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // رأس السلحفاة
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(14, 2, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    });
+}
+
+// رسم شخصية البطل المستوحاة من ماريو في الصورة المرفقة (شعر بني كثيف، سترة حمراء، قميص أزرق، بنطال أزرق)
+function drawHero(time) {
+    if (player.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) return;
+
+    const px = player.x - state.cameraX;
+    const py = player.y;
+
+    ctx.save();
+    ctx.translate(px + player.w / 2, py + player.h / 2);
+    ctx.scale(player.facing, 1);
+
+    ctx.strokeStyle = '#1e1b18';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+
+    const isMoving = Math.abs(player.vx) > 15;
+    const legSwing = !player.onGround ? 0.55 : (isMoving ? Math.sin(player.runFrame) * 0.65 : 0);
+
+    // 1. الساق الخلفية وحذاء بني
+    ctx.save();
+    ctx.translate(-2, 14);
+    ctx.rotate(-legSwing);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(-5, 0, 10, 11);
+    ctx.strokeRect(-5, 0, 10, 11);
+    ctx.fillStyle = '#7c2d12';
+    ctx.beginPath();
+    ctx.roundRect(-5, 9, 14, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. الذراع الخلفية (قميص أزرق وقفاز أبيض)
+    ctx.save();
+    ctx.translate(-4, 2);
+    ctx.rotate(legSwing * 0.8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-4, 0, 8, 10);
+    ctx.strokeRect(-4, 0, 8, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. الجذع: قميص أزرق فاتح وسترة حمراء مفتوحة كما في الصورة
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(-10, -2, 20, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // السترة الحمراء
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(-11, -2, 8, 17, 3);
+    ctx.roundRect(3, -2, 8, 17, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. الساق الأمامية وحذاء بني
+    ctx.save();
+    ctx.translate(2, 14);
+    ctx.rotate(legSwing);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(-5, 0, 10, 11);
+    ctx.strokeRect(-5, 0, 10, 11);
+    ctx.fillStyle = '#9a3412';
+    ctx.beginPath();
+    ctx.roundRect(-4, 9, 15, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. الرأس والوجه الكرتوني المبتسم
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(0, -14, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // الأنف المستدير
+    ctx.fillStyle = '#fdba74';
+    ctx.beginPath();
+    ctx.arc(13, -13, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // العينان الكبيرتان كما في الصورة
+    ctx.fillStyle = '#1e1b18';
+    ctx.beginPath();
+    ctx.ellipse(4, -16, 2.4, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(9.5, -16, 2.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // الابتسامة
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(7, -9, 3.8, 0, Math.PI);
+    ctx.fill();
+
+    // الشعر البني الكثيف المميز للشخصية في الصورة
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.moveTo(-14, -12);
+    ctx.quadraticCurveTo(-18, -26, -6, -29);
+    ctx.quadraticCurveTo(0, -34, 8, -28);
+    ctx.quadraticCurveTo(18, -26, 14, -18);
+    ctx.quadraticCurveTo(6, -22, -4, -19);
+    ctx.quadraticCurveTo(-10, -14, -12, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 6. الذراع الأمامية المرفوعة بحماس عند القفز
+    ctx.save();
+    ctx.translate(2, 2);
+    ctx.rotate(!player.onGround ? -1.8 : -legSwing * 0.8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-4, 0, 8, 10);
+    ctx.strokeRect(-4, 0, 8, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 12, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+}
+
+function drawParticlesAndText() {
+    state.particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x - state.cameraX, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    state.floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = '900 20px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x - state.cameraX, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x - state.cameraX, ft.y);
+        ctx.restore();
+    });
+}
+
+function spawnBurst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+        state.particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 260,
+            vy: (Math.random() - 0.8) * 260,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 1
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#fde047') {
+    state.floatingTexts.push({ x, y, text, color, life: 1.1 });
+}
+
+/**
+ * 7. نظام الفخاخ وتفعيل نافذة تحدي الرياضيات بالنظر
+ */
+function triggerTrapChallenge(trap) {
+    if (state.mode !== 'playing' || player.invulnTimer > 0) return;
+
+    audio.playTrapAlert();
+    state.mode = 'trap';
+    state.activeTrap = trap;
+    keys.left = false;
+    keys.right = false;
+
+    const challenge = generateVisualMathChallenge(state.level);
+    state.currentChallenge = challenge;
+    state.trapDuration = Math.max(6.5, 11.5 - state.level * 0.6);
+    state.trapTimer = 100;
+
+    document.getElementById('trapIcon').textContent = trap.icon;
+    document.getElementById('trapTitle').textContent = `${trap.name} حل المعادلة للنجاة!`;
+    document.getElementById('mathLevelHint').textContent = challenge.hint;
+    document.getElementById('mathQuestionText').textContent = challenge.question;
+
+    const timerBar = document.getElementById('trapTimerBar');
+    timerBar.style.width = '100%';
+    timerBar.className = 'bg-emerald-500 h-full transition-all duration-75';
+
+    const grid = document.getElementById('mathOptionsGrid');
+    grid.innerHTML = '';
+    challenge.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-cartoon bg-white hover:bg-amber-100 py-3.5 px-4 rounded-2xl text-2xl sm:text-3xl font-black text-slate-900 cursor-pointer';
+        btn.textContent = opt;
+        btn.onclick = () => resolveTrapAnswer(opt, btn);
+        grid.appendChild(btn);
+    });
+
+    document.getElementById('trapModalOverlay').classList.remove('hidden');
+}
+
+function resolveTrapAnswer(selected, btnEl) {
+    if (state.mode !== 'trap') return;
+
+    if (selected === state.currentChallenge.answer) {
+        // إجابة صحيحة: ينجو البطل ويدمر الفخ ويكسب نقاطاً إضافية!
+        audio.playSolve();
+        btnEl.style.background = '#10b981';
+        btnEl.style.color = '#ffffff';
+
+        state.trapsSolved++;
+        const bonus = 80 + state.level * 20;
+        addScore(bonus);
+
+        if (state.activeTrap) {
+            state.activeTrap.disarmed = true;
+            spawnBurst(state.activeTrap.x + 20, state.activeTrap.y + 20, '#34d399', 22);
+            spawnFloatingText(player.x + 20, player.y - 20, `نجاة بطولية! +${bonus}`, '#4ade80');
+        }
+
+        player.invulnTimer = 1.4;
+        player.vy = -340; // قفزة انتصار صغيرة
+
+        setTimeout(() => {
+            document.getElementById('trapModalOverlay').classList.add('hidden');
+            state.mode = 'playing';
+            state.activeTrap = null;
+        }, 240);
+    } else {
+        // إجابة خاطئة: يهتز الصندوق ويخسر قلباً
+        audio.playFail();
+        if (btnEl) {
+            btnEl.style.background = '#ef4444';
+            btnEl.style.color = '#ffffff';
+        }
+        const card = document.getElementById('trapModalCard');
+        card.classList.add('shake');
+        setTimeout(() => card.classList.remove('shake'), 320);
+
+        failTrapPenalty();
+    }
+}
+
+function failTrapPenalty() {
+    state.lives--;
+    updateHUD();
+
+    if (state.activeTrap) {
+        state.activeTrap.disarmed = true;
+        spawnBurst(player.x + 20, player.y + 20, '#ef4444', 20);
+        spawnFloatingText(player.x + 20, player.y - 20, '💔 خسرت محاولة!', '#f87171');
+    }
+
+    setTimeout(() => {
+        document.getElementById('trapModalOverlay').classList.add('hidden');
+        state.activeTrap = null;
+
+        if (state.lives <= 0) {
+            endGame();
+        } else {
+            player.invulnTimer = 1.8;
+            player.vy = -380;
+            state.mode = 'playing';
+        }
+    }, 340);
+}
+
+function addScore(points) {
+    state.score += points;
+    const newLevel = getLevelFromScore(state.score);
+    if (newLevel > state.level) {
+        state.level = newLevel;
+        audio.playLevelUp();
+        spawnFloatingText(player.x + 20, player.y - 55, `🎉 ترقية للمستوى ${state.level}!`, '#facc15');
+    }
+    updateHUD();
+}
+
+function updateHUD() {
+    document.getElementById('scoreText').textContent = state.score;
+    const badgeName = levelNames[Math.min(state.level - 1, levelNames.length - 1)];
+    document.getElementById('levelBadge').textContent = badgeName;
+    document.getElementById('livesText').textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+}
+
+/**
+ * 8. تحديث الفيزياء وحلقة اللعب (Physics & Main Game Loop)
+ */
+function jumpAction() {
+    if (state.mode !== 'playing') return;
+    if (player.onGround || player.jumpsLeft > 0) {
+        player.vy = player.jumpForce;
+        player.onGround = false;
+        player.jumpsLeft--;
+        audio.playJump();
+        spawnBurst(player.x + player.w / 2, player.y + player.h, '#ffffff', 6);
+    }
+}
+
+function updatePhysics(dt, time) {
+    if (state.mode === 'trap') {
+        // عداد الوقت داخل نافذة الفخ
+        state.trapTimer -= (100 / state.trapDuration) * dt;
+        const timerBar = document.getElementById('trapTimerBar');
+        timerBar.style.width = `${Math.max(0, state.trapTimer)}%`;
+
+        if (state.trapTimer < 30) {
+            timerBar.className = 'bg-red-500 h-full transition-all duration-75';
+        } else if (state.trapTimer < 60) {
+            timerBar.className = 'bg-amber-500 h-full transition-all duration-75';
+        }
+
+        if (state.trapTimer <= 0) {
+            audio.playFail();
+            failTrapPenalty();
+        }
+        return;
+    }
+
+    if (state.mode !== 'playing') return;
+
+    if (player.invulnTimer > 0) {
+        player.invulnTimer -= dt;
+    }
+
+    // الحركة الأفقية للبطل
+    if (keys.right) {
+        player.vx = player.speed;
+        player.facing = 1;
+    } else if (keys.left) {
+        player.vx = -player.speed;
+        player.facing = -1;
+    } else {
+        player.vx *= 0.78;
+        if (Math.abs(player.vx) < 8) player.vx = 0;
+    }
+
+    const prevBottom = player.y + player.h;
+    player.x += player.vx * dt;
+    if (player.x < state.cameraX + 20) {
+        player.x = state.cameraX + 20;
+    }
+
+    // الجاذبية والسقوط
+    player.vy += 1550 * dt;
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    // التصادم مع الأرضية الرئيسية
+    if (player.y + player.h >= groundY) {
+        player.y = groundY - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.jumpsLeft = 2;
+    }
+
+    // الوقوف فوق المنصات الطائرة، الفطر الأحمر، والأنابيب الخضراء (One-way Top Landing)
+    const solidTops = [...platforms, ...mushrooms, ...pipes];
+    solidTops.forEach(obj => {
+        if (
+            player.vy >= 0 &&
+            prevBottom <= obj.y + 14 &&
+            player.y + player.h >= obj.y &&
+            player.x + player.w - 8 > obj.x &&
+            player.x + 8 < obj.x + obj.w
+        ) {
+            player.y = obj.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            player.jumpsLeft = 2;
+        }
+    });
+
+    // تحريك الأنيميشن
+    if (Math.abs(player.vx) > 15 && player.onGround) {
+        player.runFrame += dt * 16;
+    }
+
+    // تحريك الكاميرا للأمام بسلاسة مع البطل
+    const targetCamX = Math.max(state.cameraX, player.x - W * 0.32);
+    state.cameraX += (targetCamX - state.cameraX) * 0.12;
+
+    // توليد مقاطع جديدة باستمرار
+    while (state.lastGeneratedX < state.cameraX + W + 900) {
+        generateWorldChunk();
+    }
+
+    // جمع العملات والنجوم
+    collectibles.forEach(item => {
+        if (item.collected) return;
+        const dx = (player.x + player.w / 2) - item.x;
+        const dy = (player.y + player.h / 2) - item.y;
+        if (Math.hypot(dx, dy) < item.r + 24) {
+            item.collected = true;
+            if (item.type === 'coin') {
+                audio.playCoin();
+                addScore(25);
+                spawnBurst(item.x, item.y, '#facc15', 10);
+                spawnFloatingText(item.x, item.y - 10, '+25', '#facc15');
+            } else {
+                audio.playStar();
+                addScore(60);
+                spawnBurst(item.x, item.y, '#fde047', 16);
+                spawnFloatingText(item.x, item.y - 10, '⭐ +60', '#fef08a');
+            }
+        }
+    });
+
+    // تحديث حركة الفخاخ والتحقق من الوقوع فيها
+    traps.forEach(t => {
+        if (t.disarmed) return;
+
+        if (t.type === 'plant') {
+            t.y = t.baseY + Math.sin(time * 3 + t.phase) * 14;
+        } else if (t.type === 'hedgehog' || t.type === 'snail') {
+            t.x += t.vx * dt;
+            if (t.x < t.minX || t.x > t.maxX) t.vx *= -1;
+        } else if (t.type === 'wingturtle') {
+            t.x += t.vx * dt;
+            t.y = t.baseY + Math.sin(time * 4 + t.phase) * 24;
+            if (t.x < t.minX || t.x > t.maxX) t.vx *= -1;
+        }
+
+        // فحص تصادم البطل مع الفخ
+        const pad = 7;
+        if (
+            player.x + pad < t.x + t.w - pad &&
+            player.x + player.w - pad > t.x + pad &&
+            player.y + pad < t.y + t.h - pad &&
+            player.y + player.h - pad > t.y + pad
+        ) {
+            triggerTrapChallenge(t);
+        }
+    });
+
+    // تحديث الجزيئات والنصوص العائمة
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 600 * dt;
+        p.life -= dt * 1.8;
+        if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 45 * dt;
+        ft.life -= dt * 1.1;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+}
+
+let lastTime = performance.now();
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const time = now / 1000;
+
+    if (state.mode === 'start') {
+        state.cameraX += 55 * dt;
+        while (state.lastGeneratedX < state.cameraX + W + 900) {
+            generateWorldChunk();
+        }
+        player.x = state.cameraX + 150;
+        player.y = groundY - player.h;
+        player.runFrame += dt * 12;
+    } else {
+        updatePhysics(dt, time);
+    }
+
+    // الرسم الكامل للمشهد
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawGroundAndPlatforms();
+    drawCollectibles(time);
+    drawTraps(time);
+    drawHero(time);
+    drawParticlesAndText();
+
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * 9. بدء اللعبة والنهاية والتحكم (لوحة المفاتيح + اللمس)
+ */
+async function startGame() {
+    await audio.init();
+    resetWorld();
+    state.mode = 'playing';
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    document.getElementById('trapModalOverlay').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touchControls').classList.remove('hidden');
+
+    updateHUD();
+}
+
+function endGame() {
+    state.mode = 'gameover';
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touchControls').classList.add('hidden');
+    document.getElementById('trapModalOverlay').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+
+    document.getElementById('finalScore').textContent = state.score;
+    document.getElementById('finalLevel').textContent = state.level;
+    document.getElementById('finalSolved').textContent = state.trapsSolved;
+
+    if (state.level >= 4) {
+        document.getElementById('endEmoji').textContent = '👑';
+        document.getElementById('endTitle').textContent = 'أسطورة المعادلات والمغامرة!';
+    } else if (state.score >= 300) {
+        document.getElementById('endEmoji').textContent = '🏆';
+        document.getElementById('endTitle').textContent = 'بطل رائع في الحساب الذهني!';
+    } else {
+        document.getElementById('endEmoji').textContent = '🌟';
+        document.getElementById('endTitle').textContent = 'بداية ممتازة! حاول مجدداً';
+    }
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+// التحكم بلوحة المفاتيح
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (state.mode === 'playing') {
+            e.preventDefault();
+            jumpAction();
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+});
+
+// التحكم باللمس والفأرة للأزرار على الشاشة
+function bindHoldButton(btnId, onDown, onUp) {
+    const el = document.getElementById(btnId);
+    el.addEventListener('mousedown', (e) => { e.preventDefault(); onDown(); });
+    el.addEventListener('mouseup', (e) => { e.preventDefault(); onUp(); });
+    el.addEventListener('mouseleave', () => onUp());
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); }, { passive: false });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); onUp(); }, { passive: false });
+}
+
+bindHoldButton('btnRight', () => { keys.right = true; }, () => { keys.right = false; });
+bindHoldButton('btnLeft', () => { keys.left = true; }, () => { keys.left = false; });
+
+const jumpBtn = document.getElementById('btnJump');
+jumpBtn.addEventListener('mousedown', (e) => { e.preventDefault(); jumpAction(); });
+jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); jumpAction(); }, { passive: false });
+
+window.onload = function () {
+    resetWorld();
+    state.mode = 'start';
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
